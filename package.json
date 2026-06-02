@@ -1,12 +1,23 @@
 {
   "name": "emwa",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "description": "Expense Manager Web App — D1-backed expense tracking with AI categorization on Cloudflare Workers",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "setup": "bash scripts/setup.sh",
+    "db:init": "wrangler d1 execute emwa-db --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute emwa-db --remote --file=./schema.sql",
+    "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": ""
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260602.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^3.78.0"
+  },
+  "dependencies": {
+    "hono": "^4.12.23"
+  }
 }
