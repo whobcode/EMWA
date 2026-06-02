@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Expense Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+ :root{font-family:system-ui,sans-serif}
+ body{margin:0;background:#0e1117;color:#e6edf3}
+ header{padding:1.3rem;text-align:center}h1{margin:0;font-size:1.5rem}
+ .sub{color:#8b97a7;font-size:.85rem}
+ .wrap{max-width:880px;margin:0 auto;padding:0 1rem 3rem}
+ .grid{display:grid;grid-template-columns:1.3fr 1fr;gap:1rem}
+ .card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:1rem}
+ input,select{width:100%;box-sizing:border-box;padding:.6rem;margin:.3rem 0;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#fff}
+ button{padding:.55rem 1rem;border:0;border-radius:8px;background:#238636;color:#fff;font-weight:600;cursor:pointer}
+ button.sec{background:#30363d}
+ table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:.45rem;border-bottom:1px solid #21262d;text-align:left}
+ .total{font-size:2rem;font-weight:800}
+ .pill{font-size:.75rem;background:#1f6feb33;color:#79c0ff;padding:.1rem .5rem;border-radius:999px}
+ .del{background:#da3633;padding:.2rem .5rem;font-size:.8rem}
+ @media(max-width:680px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>💸 Expense Manager</h1><div class="sub">D1 + AI categorization · Cloudflare Workers</div></header>
+<div class="wrap">
+ <div class="grid">
+  <div class="card">
+   <h3>Add expense</h3>
+   <input id="desc" placeholder="e.g. Uber to airport"/>
+   <input id="amount" type="number" step="0.01" placeholder="Amount"/>
+   <div style="display:flex;gap:.5rem;align-items:center">
+     <select id="cat"></select>
+     <button class="sec" id="suggest" title="AI suggest">✨</button>
+   </div>
+   <input id="date" type="date"/>
+   <button id="add">Add</button>
+   <div id="msg" class="sub"></div>
+  </div>
+  <div class="card">
+   <h3>Total spend</h3><div class="total" id="total">$0.00</div>
+   <canvas id="chart" height="160"></canvas>
+  </div>
+ </div>
+ <div class="card" style="margin-top:1rem">
+  <h3>Expenses</h3>
+  <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+  <tbody id="rows"></tbody></table>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const CATS=["Food & Dining","Groceries","Transport","Housing","Utilities","Health","Entertainment","Shopping","Travel","Education","Income","Other"];
+$("cat").innerHTML='<option value="">Auto (AI)</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
+$("date").value=new Date().toISOString().slice(0,10);
+let chart;
+async function load(){
+ const ex=await (await fetch("/api/expenses")).json();
+ $("rows").innerHTML=ex.data.map(e=>`<tr><td>${e.spent_on}</td><td>${e.description}</td><td><span class="pill">${e.category}</span></td><td>$${e.amount.toFixed(2)}</td><td><button class="del" onclick="del(${e.id})">✕</button></td></tr>`).join("")||'<tr><td colspan=5 class=sub>No expenses yet.</td></tr>';
+ const s=await (await fetch("/api/summary")).json();
+ $("total").textContent="$"+(s.total||0).toFixed(2);
+ const labels=s.byCategory.map(r=>r.category),data=s.byCategory.map(r=>r.total);
+ if(chart)chart.destroy();
+ chart=new Chart($("chart"),{type:"doughnut",data:{labels,datasets:[{data,backgroundColor:["#238636","#1f6feb","#db61a2","#f0883e","#8957e5","#3fb950","#e3b341","#ff7b72","#79c0ff","#d2a8ff","#56d364","#8b949e"]}]},options:{plugins:{legend:{position:"bottom",labels:{color:"#8b97a7"}}}}});
+}
+async function del(id){await fetch("/api/expenses/"+id,{method:"DELETE"});load();}
+$("suggest").onclick=async()=>{const d=$("desc").value.trim();if(!d)return;$("msg").textContent="Thinking…";const r=await (await fetch("/api/categorize",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({description:d})})).json();$("cat").value=r.category;$("msg").textContent="Suggested: "+r.category;};
+$("add").onclick=async()=>{
+ const description=$("desc").value.trim(),amount=parseFloat($("amount").value);
+ if(!description||!Number.isFinite(amount)){$("msg").textContent="Enter description and amount";return;}
+ $("msg").textContent="Saving…";
+ const body={description,amount,category:$("cat").value||undefined,spent_on:$("date").value};
+ const r=await (await fetch("/api/expenses",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();
+ $("msg").textContent=r.error?r.error:("Added → "+r.category);
+ $("desc").value="";$("amount").value="";$("cat").value="";
+ load();
+};
+load();
+</script>
+</body></html>
